@@ -8,27 +8,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     open-jtalk \
     open-jtalk-mecab-naist-jdic \
-    hts-voice-nitech-jp-atr503-m001 \
     ca-certificates \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
-# MEI voice (common free voice). Try to fetch if not present via package mirror; fallback script handles missing.
+# MEI voice (preferred). Fallback to Nitech HTS voice if MEI download fails.
 RUN set -eux; \
     mkdir -p /usr/share/hts-voice/mei; \
-    if [ ! -f /usr/share/hts-voice/mei/mei_normal.htsvoice ]; then \
-      apt-get update && apt-get install -y --no-install-recommends wget unzip; \
-      wget -q -O /tmp/mei.zip "https://sourceforge.net/projects/mmdagent/files/MMDAgent_Example/MMDAgent_Example-1.8/MMDAgent_Example-1.8.zip/download" || true; \
-      if [ -f /tmp/mei.zip ]; then \
-        unzip -jo /tmp/mei.zip "MMDAgent_Example-1.8/Voice/mei/mei_normal.htsvoice" -d /usr/share/hts-voice/mei || true; \
-      fi; \
-      rm -f /tmp/mei.zip; \
-      apt-get purge -y --auto-remove wget unzip || true; \
-      rm -rf /var/lib/apt/lists/*; \
+    curl -fsSL -o /usr/share/hts-voice/mei/mei_normal.htsvoice \
+      "https://svn.code.sf.net/p/mmdagent/code/MMDAgent_Example/MMDAgent_Example-1.8/Voice/mei/mei_normal.htsvoice" \
+      || true; \
+    if [ ! -s /usr/share/hts-voice/mei/mei_normal.htsvoice ]; then \
+      curl -fsSL -o /tmp/nitech.tar.gz \
+        "https://downloads.sourceforge.net/project/open-jtalk/HTS%20voice/hts_voice_nitech_jp_atr503_m001-1.05/hts_voice_nitech_jp_atr503_m001-1.05.tar.gz"; \
+      tar -xzf /tmp/nitech.tar.gz -C /tmp; \
+      voice_path="$(find /tmp -name '*.htsvoice' -type f | head -n 1)"; \
+      test -n "$voice_path"; \
+      cp "$voice_path" /usr/share/hts-voice/mei/mei_normal.htsvoice; \
+      rm -rf /tmp/nitech.tar.gz /tmp/hts_voice_nitech_jp_atr503_m001-1.05; \
     fi; \
-    # Fallback to nitech voice if mei is unavailable
-    if [ ! -f /usr/share/hts-voice/mei/mei_normal.htsvoice ] && [ -f /usr/share/hts-voice/nitech-jp-atr503-m001/nitech_jp_atr503_m001.htsvoice ]; then \
-      ln -sf /usr/share/hts-voice/nitech-jp-atr503-m001/nitech_jp_atr503_m001.htsvoice /usr/share/hts-voice/mei/mei_normal.htsvoice; \
-    fi
+    test -s /usr/share/hts-voice/mei/mei_normal.htsvoice
 
 WORKDIR /app
 

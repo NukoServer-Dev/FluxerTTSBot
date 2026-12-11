@@ -48,5 +48,5 @@ python bot.py
 ## メモ
 
 - 音声再生は `fluxer.py[voice]` と `ffmpeg` を使用します。
-- Open JTalk は `mei_normal.htsvoice` を優先し、取得できない場合は Docker build 時に nitech voice へフォールバックします。
+- Open JTalk 音声モデルは `mei_normal.htsvoice` を優先して取得し、失敗時は Nitech HTS voice をダウンロードして同じパスに配置します（`OPENJTALK_VOICE` の互換性維持）。
 - トークンは `.env` で管理してください（コミットしない運用を推奨）。
