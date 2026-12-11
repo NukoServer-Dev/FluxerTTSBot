@@ -64,7 +64,7 @@ class TTSReadCog(Cog):
             return
         if rt.player_task:
             rt.player_task.cancel()
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(asyncio.CancelledError, Exception):
                 await rt.player_task
             rt.player_task = None
         if rt.voice_client:
@@ -128,6 +128,8 @@ class TTSReadCog(Cog):
             m = re.search(r"(\d+)", arg)
             if m:
                 ch = await self.bot.fetch_channel(m.group(1))
+                if ch.guild_id != message.guild_id:
+                    return None
                 if ch.is_voice_channel:
                     return ch
             return None
@@ -289,6 +291,28 @@ class TTSReadCog(Cog):
         lines = [f"- `{r.surface}` -> `{r.reading}`" for r in rows[:50]]
         more = "" if len(rows) <= 50 else f"\n...ほか {len(rows)-50} 件"
         await ctx.reply("辞書一覧:\n" + "\n".join(lines) + more)
+
+    @Cog.command(name="help")
+    async def help_command(self, ctx: fluxer.Message) -> None:
+        PREFIX = os.environ.get('BOT_PREFIX')
+        await ctx.reply(
+            f"""# 読み上げBot使い方
+
+### 読み上げ系
+`{PREFIX}join` VCに参加させます。
+`{PREFIX}leave` VCから退出させます。
+`{PREFIX}skip` 読み上げをスキップします。
+`{PREFIX}say [テキスト]` 好きなテキストを読み上げさせます。
+
+### 辞書系
+`{PREFIX}dict_add [単語] [読み]` 辞書に追加します。
+`{PREFIX}dict_del [単語]` 辞書から単語を削除します。
+`{PREFIX}dict_list` 辞書一覧を確認します。
+
+### その他
+`{PREFIX}help` ヘルプを表示します。
+"""
+        )
 
     @Cog.listener()
     async def on_message(self, message: fluxer.Message) -> None:
