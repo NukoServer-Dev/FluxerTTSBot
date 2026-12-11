@@ -1,0 +1,5 @@
+fluxer.py[voice]>=0.4.2
+python-dotenv>=1.2.4
+sqlmodel>=0.0.24
+SQLAlchemy>=2.0.36
+asyncpg>=0.30.0

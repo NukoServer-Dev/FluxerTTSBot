@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fluxer_tts
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fluxer_tts"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  bot:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/fluxer_tts
+      OPENJTALK_BIN: /usr/bin/open_jtalk
+      OPENJTALK_DIC: /var/lib/mecab/dic/open-jtalk/naist-jdic
+      OPENJTALK_VOICE: /usr/share/hts-voice/mei/mei_normal.htsvoice
+      TTS_OUTPUT_DIR: /tmp/fluxer-tts
+      TTS_MAX_CHARS: "200"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

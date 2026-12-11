@@ -1,0 +1,14 @@
+[project]
+name = "fluxerttsbot"
+version = "0.1.0"
+description = "Fluxer TTS bot using Open JTalk"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fluxer.py[voice]>=0.4.2",
+    "python-dotenv>=1.2.4",
+    "sqlmodel>=0.0.24",
+    "SQLAlchemy>=2.0.36",
+    "asyncpg>=0.30.0",
+    "greenlet>=3.1.1",
+]
