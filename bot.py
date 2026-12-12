@@ -29,6 +29,12 @@ async def main() -> None:
         user = bot.user.username if bot.user else "(unknown)"
         print(f"Logged in as {user}")
         print(f"Prefix: {settings.prefix}")
+        if bot._gateway:
+            await bot._gateway.update_presence(
+                status="online",
+                activity_name=f"{settings.prefix}help",
+                activity_type=0,  # Playing
+            )
 
     await bot.add_cog(TTSReadCog(bot, db, settings))
 
