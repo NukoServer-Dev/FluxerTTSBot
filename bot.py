@@ -11,6 +11,8 @@ from cogs.tts import TTSReadCog
 from config import Settings
 from tts.db import Database
 
+from fluxer.gateway import GatewayPayload
+from fluxer.enums import GatewayOpcode
 
 async def main() -> None:
     load_dotenv()
@@ -30,12 +32,19 @@ async def main() -> None:
         print(f"Logged in as {user}")
         print(f"Prefix: {settings.prefix}")
         if bot._gateway:
-            await bot._gateway.update_presence(
-                status="online",
-                activity_name=f"{settings.prefix}help",
-                activity_type=0,  # Playing
+            await bot._gateway._send(
+                GatewayPayload(
+                    op=GatewayOpcode.PRESENCE_UPDATE,
+                    d={
+                        "status": "online",
+                        "afk": False,
+                        "mobile": False,
+                        "custom_status": {
+                            "text": "t!help / nuko-server.xyz"
+                        }
+                    },
+                )
             )
-
     await bot.add_cog(TTSReadCog(bot, db, settings))
 
     try:
