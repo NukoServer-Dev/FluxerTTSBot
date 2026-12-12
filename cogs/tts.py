@@ -351,6 +351,62 @@ class TTSReadCog(Cog):
 
         await self._enqueue_text(guild_id, content, feedback=None)
 
+    def _is_bot_state(self, state: fluxer.VoiceState, bot_user_id: int) -> bool:
+        if state.user_id == bot_user_id:
+            return True
+        member = state.member
+        if member is not None and getattr(member.user, "bot", False):
+            return True
+        return False
+
+    def _has_non_bot_users(self, guild_id: int, channel_id: int, bot_user_id: int) -> bool:
+        for vs in self.bot.get_guild_voice_states(guild_id):
+            if vs.channel_id != channel_id:
+                continue
+            if not self._is_bot_state(vs, bot_user_id):
+                return True
+        return False
+
+    @Cog.listener()
+    async def on_voice_state_update(self, state: fluxer.VoiceState) -> None:
+        """Leave automatically when no non-bot users remain in the connected VC."""
+        if state.guild_id is None:
+            return
+
+        guild_id = str(state.guild_id)
+        rt = self.runtime.get(guild_id)
+        if not rt or not rt.voice_client or not rt.voice_client.is_connected:
+            return
+
+        bot_user = self.bot.user
+        # Ignore our own state updates (including join) to avoid leaving immediately after connecting.
+        if bot_user is None or state.user_id == bot_user.id:
+            return
+
+        vc_channel_id = rt.voice_client.channel_id
+        if self._has_non_bot_users(state.guild_id, vc_channel_id, bot_user.id):
+            return
+
+        # Small grace period to avoid flapping during quick reconnects/moves.
+        await asyncio.sleep(3)
+
+        async with self._lock(guild_id):
+            rt2 = self.runtime.get(guild_id)
+            if not rt2 or not rt2.voice_client or not rt2.voice_client.is_connected:
+                return
+            current_channel_id = rt2.voice_client.channel_id
+            if self._has_non_bot_users(state.guild_id, current_channel_id, bot_user.id):
+                return
+
+            print(f"[TTS] Auto-leaving guild {guild_id}: no non-bot users left in VC {current_channel_id}")
+            await self._stop_runtime(guild_id)
+            async with self.db.session() as session:
+                row = await session.get(GuildSettings, guild_id)
+                if row:
+                    row.voice_channel_id = None
+                    session.add(row)
+                    await session.commit()
+
     async def _enqueue_text(self, guild_id: str, text: str, feedback: fluxer.Message | None) -> None:
         rt = self._rt(guild_id)
         if not rt.voice_client or not rt.voice_client.is_connected:
